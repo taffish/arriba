@@ -1,0 +1,4 @@
+chr1	smoke	exon	1	100	.	+	.	gene_id "GENE1"; transcript_id "TX1"; gene_name "GENE1"; exon_number "1";
+chr1	smoke	CDS	1	99	.	+	0	gene_id "GENE1"; transcript_id "TX1"; gene_name "GENE1"; exon_number "1";
+chr2	smoke	exon	1	100	.	+	.	gene_id "GENE2"; transcript_id "TX2"; gene_name "GENE2"; exon_number "1";
+chr2	smoke	CDS	1	99	.	+	0	gene_id "GENE2"; transcript_id "TX2"; gene_name "GENE2"; exon_number "1";

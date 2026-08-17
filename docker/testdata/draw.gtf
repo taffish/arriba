@@ -1,0 +1,4 @@
+22	smoke	exon	23632401	23632600	.	+	.	gene_id "ENSG00000186716.15"; transcript_id "ENST00000305877.8"; gene_name "BCR"; exon_number "1";
+22	smoke	CDS	23632401	23632600	.	+	0	gene_id "ENSG00000186716.15"; transcript_id "ENST00000305877.8"; gene_name "BCR"; exon_number "1";
+9	smoke	exon	133729451	133729650	.	+	.	gene_id "ENSG00000097007.13"; transcript_id "ENST00000372348.2"; gene_name "ABL1"; exon_number "1";
+9	smoke	CDS	133729451	133729650	.	+	0	gene_id "ENSG00000097007.13"; transcript_id "ENST00000372348.2"; gene_name "ABL1"; exon_number "1";

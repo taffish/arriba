@@ -1,0 +1,6 @@
+{
+  "artifact": "taf-arriba-v2.5.1-r1",
+  "schema": "taffish.build/v1",
+  "source_sha256": "686f96e1794ab46f7e7f272e97ef96a9f7f57e87bafe8884f333b31cbbd52bf3",
+  "wrapper_sha256": "c54fed544903b7cedddfc636dcf16426ad758971403e89455c63626e4411f655"
+}

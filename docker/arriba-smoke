@@ -1,0 +1,187 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+mode="${1-}"
+
+make_workspace() {
+  local smoke_dir
+  smoke_dir="$(mktemp -d /tmp/taf-arriba-smoke.XXXXXX)"
+  printf '%s\n' "$smoke_dir"
+}
+
+case "$mode" in
+  identity)
+    smoke_dir="$(make_workspace)"
+    trap 'rm -rf "$smoke_dir"' EXIT
+
+    arriba -h >"$smoke_dir/arriba.help" 2>&1
+    grep -F 'Arriba gene fusion detector' "$smoke_dir/arriba.help" >/dev/null
+    grep -Fx 'Version: 2.5.1' "$smoke_dir/arriba.help" >/dev/null
+    grep -F 'Usage: arriba' "$smoke_dir/arriba.help" >/dev/null
+    grep -Fx 'upstream_version=2.5.1' /opt/arriba/share/provenance/source.txt >/dev/null
+    grep -Fx 'upstream_commit=02bfd7d359130f653bbdad8563bcf3d03ee4b029' /opt/arriba/share/provenance/source.txt >/dev/null
+    grep -Fx 'release_asset_sha256=dcc035bc934ceefa68c6f7a4c50399e0def4c323e4f90462366d68c66b029194' /opt/arriba/share/provenance/source.txt >/dev/null
+    test "$(STAR --version)" = '2.7.10b'
+    samtools --version-only | grep -E '^1\.' >/dev/null
+    Rscript -e 'stopifnot(requireNamespace("circlize", quietly=TRUE), requireNamespace("GenomicRanges", quietly=TRUE), requireNamespace("GenomicAlignments", quietly=TRUE))'
+    test -s /opt/arriba/database/RefSeq_viral_genomes_v2.5.1.fa.gz
+    for assembly in hg19_hs37d5_GRCh37 hg38_GRCh38 mm10_GRCm38 mm39_GRCm39; do
+      test -s "/opt/arriba/database/blacklist_${assembly}_v2.5.1.tsv.gz"
+      test -s "/opt/arriba/database/known_fusions_${assembly}_v2.5.1.tsv.gz"
+      test -s "/opt/arriba/database/protein_domains_${assembly}_v2.5.1.gff3"
+      test -s "/opt/arriba/database/cytobands_${assembly}_v2.5.1.tsv"
+    done
+    ;;
+
+  core)
+    smoke_dir="$(make_workspace)"
+    trap 'rm -rf "$smoke_dir"' EXIT
+
+    if ! arriba \
+      -x /opt/arriba/share/testdata/core.sam \
+      -g /opt/arriba/share/testdata/core.gtf \
+      -a /opt/arriba/share/testdata/core.fa \
+      -f blacklist \
+      -o "$smoke_dir/fusions.tsv" \
+      -O "$smoke_dir/fusions.discarded.tsv" \
+      >"$smoke_dir/arriba.log" 2>&1; then
+      cat "$smoke_dir/arriba.log" >&2
+      exit 1
+    fi
+    test -s "$smoke_dir/fusions.tsv" || {
+      printf 'missing accepted-fusion output\n' >&2
+      cat "$smoke_dir/arriba.log" >&2
+      exit 1
+    }
+    test -s "$smoke_dir/fusions.discarded.tsv" || {
+      printf 'missing discarded-fusion output\n' >&2
+      cat "$smoke_dir/arriba.log" >&2
+      exit 1
+    }
+    head -n 1 "$smoke_dir/fusions.tsv" | grep -F $'#gene1\tgene2\tstrand1(gene/fusion)' >/dev/null || {
+      printf 'unexpected accepted-fusion header\n' >&2
+      head -n 1 "$smoke_dir/fusions.tsv" >&2
+      exit 1
+    }
+    awk -F '\t' 'NR == 1 { exit NF >= 30 ? 0 : 1 }' "$smoke_dir/fusions.tsv" || {
+      printf 'accepted-fusion header has too few columns\n' >&2
+      exit 1
+    }
+    grep -F 'Done (elapsed time=' "$smoke_dir/arriba.log" >/dev/null || {
+      printf 'completion marker missing from Arriba log\n' >&2
+      cat "$smoke_dir/arriba.log" >&2
+      exit 1
+    }
+    ;;
+
+  drawing)
+    smoke_dir="$(make_workspace)"
+    trap 'rm -rf "$smoke_dir"' EXIT
+
+    draw_fusions.R \
+      --fusions=/opt/arriba/test/fusions.tsv \
+      --annotation=/opt/arriba/share/testdata/draw.gtf \
+      --output="$smoke_dir/fusions.pdf" \
+      --plotPanels=fusion,readcounts \
+      --render3dEffect=FALSE \
+      >"$smoke_dir/drawing.log" 2>&1
+    test -s "$smoke_dir/fusions.pdf"
+    test "$(head -c 4 "$smoke_dir/fusions.pdf")" = '%PDF'
+    grep -F 'Loading annotation' "$smoke_dir/drawing.log" >/dev/null
+    ;;
+
+  utilities)
+    smoke_dir="$(make_workspace)"
+    trap 'rm -rf "$smoke_dir"' EXIT
+
+    if run_arriba.sh >"$smoke_dir/run.usage" 2>&1; then exit 1; fi
+    grep -F 'Usage: run_arriba.sh STAR_genomeDir/' "$smoke_dir/run.usage" >/dev/null
+    if run_arriba_on_prealigned_bam.sh >"$smoke_dir/prealigned.usage" 2>&1; then exit 1; fi
+    grep -F 'Usage: run_arriba_on_prealigned_bam.sh' "$smoke_dir/prealigned.usage" >/dev/null
+    if convert_fusions_to_vcf.sh >"$smoke_dir/vcf.usage" 2>&1; then exit 1; fi
+    grep -F 'Usage: convert_fusions_to_vcf.sh assembly.fa input_fusions.tsv output_fusions.vcf' "$smoke_dir/vcf.usage" >/dev/null
+    if extract_fusion-supporting_alignments.sh >"$smoke_dir/extract.usage" 2>&1; then exit 1; fi
+    grep -F 'Usage: extract_fusion-supporting_alignments.sh' "$smoke_dir/extract.usage" >/dev/null
+    if quantify_virus_expression.sh >"$smoke_dir/virus.usage" 2>&1; then exit 1; fi
+    grep -F 'Usage: quantify_virus_expression.sh alignments.bam virus_expression.tsv' "$smoke_dir/virus.usage" >/dev/null
+
+    annotate_exon_numbers.sh \
+      /opt/arriba/test/fusions.tsv \
+      /opt/arriba/share/testdata/draw.gtf \
+      "$smoke_dir/fusions.exons.tsv"
+    test -s "$smoke_dir/fusions.exons.tsv"
+    head -n 1 "$smoke_dir/fusions.exons.tsv" | grep -F $'exon_number1\texon_number2' >/dev/null
+
+    cp /opt/arriba/share/testdata/core.fa "$smoke_dir/core.fa"
+    awk -F '\t' -v OFS='\t' '
+      NR == 1 { print; next }
+      NR == 2 {
+        $1 = "GENE1"; $2 = "GENE2"
+        $3 = "+/+"; $4 = "+/+"
+        $5 = "chr1:10"; $6 = "chr2:20"
+        $7 = "CDS"; $8 = "CDS"
+        $21 = "gene1"; $22 = "gene2"
+        $25 = "downstream"; $26 = "upstream"
+        print
+        exit
+      }
+    ' /opt/arriba/test/fusions.tsv >"$smoke_dir/fusions.small.tsv"
+    convert_fusions_to_vcf.sh \
+      "$smoke_dir/core.fa" \
+      "$smoke_dir/fusions.small.tsv" \
+      "$smoke_dir/fusions.vcf"
+    grep -Fx '##fileformat=VCFv4.3' "$smoke_dir/fusions.vcf" >/dev/null
+    grep -F '##contig=<ID=chr1,length=100>' "$smoke_dir/fusions.vcf" >/dev/null
+    grep -F '##contig=<ID=chr2,length=100>' "$smoke_dir/fusions.vcf" >/dev/null
+    test "$(grep -c '^chr[12]' "$smoke_dir/fusions.vcf")" -eq 2
+
+    viral_sequence="$(
+      awk -F '\t' '
+        NR == 2 {
+          gsub(/[|_]/, "", $28)
+          print toupper(substr($28, 1, 120))
+          exit
+        }
+      ' /opt/arriba/test/fusions.tsv
+    )"
+    test "${#viral_sequence}" -eq 120
+    quality="$(printf '%120s' '' | tr ' ' I)"
+    {
+      printf '@HD\tVN:1.6\tSO:coordinate\n'
+      printf '@SQ\tSN:chr1\tLN:200\n'
+      printf '@SQ\tSN:NC_TEST\tLN:200\n'
+      printf 'host\t0\tchr1\t1\t60\t120M\t*\t0\t0\t%s\t%s\n' "$viral_sequence" "$quality"
+      printf 'virus\t0\tNC_TEST\t1\t60\t120M\t*\t0\t0\t%s\t%s\n' "$viral_sequence" "$quality"
+    } >"$smoke_dir/viral.sam"
+    samtools view -b -o "$smoke_dir/viral.bam" "$smoke_dir/viral.sam"
+    samtools index "$smoke_dir/viral.bam"
+    quantify_virus_expression.sh \
+      "$smoke_dir/viral.bam" \
+      "$smoke_dir/virus-expression.tsv"
+    head -n 1 "$smoke_dir/virus-expression.tsv" | \
+      grep -F $'VIRUS\tGENOME_SIZE\tCOVERED_BASES' >/dev/null
+    grep -F $'NC_TEST\t200\t120\t0.6\t1\t' "$smoke_dir/virus-expression.tsv" >/dev/null
+
+    awk -F '\t' -v OFS='\t' '
+      NR == 1 { print; next }
+      NR == 2 {
+        $6 = "NC_TEST:20"
+        $30 = "virus"
+        print
+        exit
+      }
+    ' "$smoke_dir/fusions.small.tsv" >"$smoke_dir/fusions.extract.tsv"
+    extract_fusion-supporting_alignments.sh \
+      "$smoke_dir/fusions.extract.tsv" \
+      "$smoke_dir/viral.bam" \
+      "$smoke_dir/supporting"
+    test -s "$smoke_dir/supporting_1.bam"
+    test -s "$smoke_dir/supporting_1.bam.bai"
+    test "$(samtools view -c "$smoke_dir/supporting_1.bam")" -eq 1
+    ;;
+
+  *)
+    printf 'Usage: arriba-smoke {identity|core|drawing|utilities}\n' >&2
+    exit 2
+    ;;
+esac

@@ -1,0 +1,52 @@
+[package]
+name = "arriba"
+kind = "tool"
+version = "2.5.1"
+release = 1
+license = "Apache-2.0"
+main = "src/main.taf"
+
+[repository]
+url = "https://github.com/taffish/arriba"
+
+[command]
+name = "taf-arriba"
+
+[runtime]
+pipe = true
+command_mode = true
+
+[container]
+image = "ghcr.io/taffish/arriba:2.5.1-r1"
+dockerfile = "docker/Dockerfile"
+build_platforms = "linux/amd64"
+
+[meta]
+domain = "bio"
+categories = ["rna-seq", "transcriptomics", "gene-fusion", "variant-calling", "visualization"]
+keywords = ["Arriba", "gene fusion", "fusion transcript", "RNA-seq", "STAR", "BAM", "SAM", "CRAM", "VCF", "fusion visualization", "viral expression"]
+description = "Arriba detects gene fusions from STAR-aligned RNA-seq data and includes its reference workflow, databases, visualization, and utility scripts."
+
+[upstream]
+name = "Arriba"
+type = "github"
+repo = "suhrig/arriba"
+homepage = "https://arriba.readthedocs.io/"
+manual = "https://arriba.readthedocs.io/en/latest/"
+repository = "https://github.com/suhrig/arriba"
+release_url = "https://github.com/suhrig/arriba/releases/tag/v2.5.1"
+downloads = "https://github.com/suhrig/arriba/releases/download/v2.5.1/arriba_v2.5.1.tar.gz"
+version = "2.5.1"
+commit = "02bfd7d359130f653bbdad8563bcf3d03ee4b029"
+license = "MIT; draw_fusions.R is GPL-3.0-only"
+citation = "Uhrig S, Ellermann J, Walther T, et al. Accurate and efficient detection of gene fusions from RNA sequencing data. Genome Research 31, 448-460 (2021)."
+doi = "10.1101/gr.257246.119"
+pmid = "33441414"
+watch = "tags"
+strip_prefix = "v"
+
+[smoke]
+backend = "docker"
+timeout = 300
+exist = ["arriba", "arriba-smoke", "run_arriba.sh", "download_references.sh", "draw_fusions.R", "run_arriba_on_prealigned_bam.sh", "convert_fusions_to_vcf.sh", "annotate_exon_numbers.sh", "extract_fusion-supporting_alignments.sh", "quantify_virus_expression.sh", "STAR", "samtools", "Rscript", "bash", "wget", "curl", "which", "awk", "sed", "grep", "cut", "sort", "tee", "tr", "head", "tail", "rev", "readlink", "zcat", "gunzip", "gzip", "bzip2", "xz", "tar", "basename", "dirname"]
+test = ["arriba-smoke identity", "arriba-smoke core", "arriba-smoke drawing", "arriba-smoke utilities"]
