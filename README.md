@@ -8,6 +8,14 @@ Arriba detects gene fusions and other aberrant transcripts in RNA-seq alignments
 
 **[Installation](#installation) · [Data and Databases](#data-and-databases) · [Quick Start](#quick-start) · [Usage](#usage) · [Inputs and Outputs](#inputs-and-outputs) · [Technical Details](#technical-details) · [Citation](#license-and-citation)**
 
+## What's Included
+
+Arriba 2.5.1 defaults to `arriba` for fusion calls from STAR alignments. The release includes STAR, samtools and scripts such as those listed below.
+
+- `run_arriba.sh` and `run_arriba_on_prealigned_bam.sh` provide workflows for reads and existing alignments.
+- `draw_fusions.R` produces PDF plots, `convert_fusions_to_vcf.sh` exports VCF and `annotate_exon_numbers.sh` adds exon numbers.
+- `download_references.sh` downloads references and builds STAR indexes in the working directory. Filter and annotation databases are bundled. Genomes, GTF files and STAR indexes are separate.
+
 ## Installation
 
 New to TAFFISH? [Install TAFFISH](https://github.com/taffish/taffish-docs/blob/main/en/quick-start.en.md#install-taffish) and prepare a supported container backend first.
